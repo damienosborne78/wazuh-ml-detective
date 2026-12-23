@@ -3,158 +3,335 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wazuh ML Detective · live threat-intel</title>
+<title>mitmlab — Wazuh ML Detective</title>
 <style>
   :root{
-    --bg:#0b0e14; --panel:#131822; --panel2:#0f141d; --line:#1e2733;
-    --text:#d7dee8; --muted:#7d8797; --accent:#38bdf8; --ok:#34d399;
-    --warn:#fbbf24; --red:#f87171; --amber:#f59e0b;
+    --bg:#0b0f14; --panel:#121820; --panel2:#0f151c;
+    --edge:#1f2a35; --edge2:#2a3a4a;
+    --txt:#d7e0ea; --mut:#7d8b99;
+    --acc:#39d0ff; --grn:#3ddc84; --red:#ff5c5c; --amb:#ffc14d; --blu:#5aa9ff;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --hi-med:#ffe082; --hi-high:#ff6b6b; --hi-low:#7ee8a2;
   }
-  *{box-sizing:border-box; margin:0; padding:0}
-  body{background:var(--bg); color:var(--text); font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:20px}
-  a{color:var(--accent)}
-  header{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:18px}
-  header h1{font-size:20px; font-weight:700; letter-spacing:.2px}
-  header .src{color:var(--muted); font-size:12px}
-  .pill{font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px; border:1px solid var(--line)}
-  .pill.ok{color:var(--ok); border-color:var(--ok); opacity:.85}
-  .pill.none{color:var(--muted)}
-  .pill.armed{color:var(--red); border-color:var(--red)}
-  .right{margin-left:auto; display:flex; gap:10px; align-items:center; flex-wrap:wrap}
-  .btn{cursor:pointer; border:1px solid var(--line); background:var(--panel); color:var(--text);
-       padding:6px 12px; border-radius:8px; font-size:13px; font-weight:600}
-  .btn:hover{border-color:var(--accent)}
-  .btn.primary{background:#0c4a6e; border-color:var(--accent); color:#e0f2fe}
-  .btn.danger{background:rgba(248,113,113,.12); border-color:var(--red); color:var(--red)}
-  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:18px}
-  .card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px}
-  .card .k{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px}
-  .card .v{font-size:24px; font-weight:700; margin-top:2px}
-  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:14px; margin-bottom:18px}
-  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden}
-  .panel h2{font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.6px;
-            padding:12px 16px; border-bottom:1px solid var(--line); color:var(--muted)}
-  table{width:100%; border-collapse:collapse; font-size:13px}
-  th,td{text-align:left; padding:8px 12px; border-bottom:1px solid #161d28; vertical-align:top}
-  th{color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.5px; background:var(--panel2)}
-  td.idx{color:var(--muted)} tr:last-child td{border-bottom:none}
-  .tag{font-weight:700; font-size:11px; padding:2px 7px; border-radius:5px}
-  .tag.RED{background:rgba(248,113,113,.18); color:var(--red)}
-  .tag.AMBER{background:rgba(245,158,11,.16); color:var(--amber)}
-  .tag.GREEN{background:rgba(52,211,153,.15); color:var(--ok)}
-  .grade{font-weight:700}
-  .grade.RED{color:var(--red)} .grade.AMBER{color:var(--amber)} .grade.GREEN{color:var(--ok)}
-  .empty{color:var(--muted); padding:24px; text-align:center; font-style:italic}
-  .muted{color:var(--muted)} .small{font-size:12px}
-  .bars{display:flex; flex-direction:column; gap:10px; padding:16px}
-  .bar-row{display:grid; grid-template-columns:90px 1fr 40px; gap:10px; align-items:center; font-size:12px}
-  .bar{height:12px; background:#10161f; border-radius:6px; overflow:hidden}
-  .bar>span{display:block; height:100%}
-  .dot{display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px}
-  .dot.on{background:var(--ok); box-shadow:0 0 6px var(--ok)} .dot.off{background:var(--red)}
-  .hide{display:none}
-  .modal{position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:50}
-  .modal.open{display:flex}
-  .modal-box{background:var(--panel); border:1px solid var(--line); border-radius:14px; max-width:520px; width:92%; max-height:84vh; overflow:auto; padding:20px}
-  .modal-box h3{margin-bottom:10px; font-size:16px}
-  .modal-box p, .modal-box .row{margin-bottom:12px; font-size:13px}
-  input[type=password],input[type=text]{width:100%; background:var(--panel2); border:1px solid var(--line);
-    color:var(--text); border-radius:8px; padding:9px 12px; font-size:14px; margin-bottom:12px}
-  .row{display:flex; gap:8px; flex-wrap:wrap}
-  .toast{position:fixed; bottom:18px; right:18px; z-index:99; background:var(--panel); border:1px solid var(--line);
-    border-left:3px solid var(--accent); border-radius:8px; padding:12px 16px; font-size:13px; max-width:360px; display:none}
-  .toast.show{display:block; animation:fade .2s}
-  .toast.err{border-left-color:var(--red)} .toast.ok{border-left-color:var(--ok)} .toast.warn{border-left-color:var(--warn)}
-  @keyframes fade{from{opacity:0; transform:translateY(6px)} to{opacity:1}}
-  .mutedlink{cursor:pointer; color:var(--accent); font-size:12px; margin-left:8px}
-  .scorebar{display:inline-block; width:46px; height:6px; background:#10161f; border-radius:4px; vertical-align:middle; margin-left:6px}
-  .scorebar>span{display:block; height:100%; border-radius:4px}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
+    font:14px/1.45 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  a{color:var(--acc);text-decoration:none}
+  /* ---------------- top nav tab bar ---------------- */
+  .svnav{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:6px 16px;min-height:40px;
+    max-width:100%;overflow:hidden;position:sticky;top:0;z-index:20;
+    background:linear-gradient(90deg,#10161e,#0d131b);border-bottom:1px solid var(--edge)}
+  .svnav .brand{font-weight:800;letter-spacing:.3px;font-size:15px;white-space:nowrap}
+  .svnav .brand span{color:var(--acc)}
+  .svnav .svsp{flex:1}
+  .svnav .svtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--edge);border-radius:8px;padding:3px}
+  .svnav .svtab{border:none;background:transparent;color:var(--mut);font-size:12.5px;font-weight:600;
+    padding:5px 18px;border-radius:6px;cursor:pointer;letter-spacing:.3px;transition:all .12s}
+  .svnav .svtab:hover{color:var(--txt)}
+  .svnav .svtab.on{background:rgba(57,208,255,.14);color:var(--acc);box-shadow:inset 0 0 0 1px rgba(57,208,255,.35)}
+  .svnav .svside{font-size:10px;color:var(--mut);letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-width:0}
+  /* Compact the top nav gracefully on narrow/mobile so nothing spills past the viewport.
+     Tabs keep full width when room allows; below thresholds the long AR label is trimmed
+     to its LED + ON/OFF state and the side-note hides entirely, keeping every row in-bounds. */
+  @media (max-width:720px){
+    .svnav{gap:8px 10px;padding:6px 12px;overflow:hidden}
+    .svnav .svtab{font-size:11.5px;padding:5px 10px}
+    .ar-lbl{display:none}                       /* keep only 🟢/🔴 LED + ON/OFF on mobile */
+    .ar-toggle{padding:5px 10px;gap:6px}
+    .svnav .svside{display:none}                /* drop "forensics console" note on tiny screens */
+  }
+  /* Active Response Protection toggle (top of screen) */
+  .ar-toggle{display:inline-flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--edge2);
+    border-radius:20px;padding:5px 12px;cursor:pointer;font:600 11px var(--mono);color:var(--txt);
+    letter-spacing:.4px;transition:all .15s;white-space:nowrap;user-select:none}
+  .ar-toggle:hover{border-color:var(--acc)}
+  .ar-toggle .ar-led{width:11px;height:11px;border-radius:50%;flex:none;transition:all .2s}
+  .ar-toggle.off .ar-led{background:var(--red);box-shadow:0 0 8px var(--red)}
+  .ar-toggle.on .ar-led{background:var(--grn);box-shadow:0 0 8px var(--grn)}
+  .ar-toggle .ar-lbl{color:var(--txt)}
+  .ar-toggle .ar-state{font:700 10px var(--mono);letter-spacing:.6px}
+  .ar-toggle.off .ar-state{color:var(--red)}
+  .ar-toggle.on .ar-state{color:var(--grn)}
+  @keyframes arpulse{0%,100%{box-shadow:0 0 6px var(--grn)}50%{box-shadow:0 0 14px var(--grn)}}
+  .ar-toggle.on .ar-led{animation:arpulse 1.6s ease-in-out infinite}
+  /* master-password modal (small, centered) */
+  .ar-modal{position:fixed;inset:0;z-index:300;background:rgba(4,8,14,.72);backdrop-filter:blur(4px);
+    display:none;align-items:center;justify-content:center}
+  .ar-modal.open{display:flex}
+  .ar-modal .ar-mcard{background:var(--panel);border:1px solid var(--edge2);border-radius:14px;
+    width:min(400px,92vw);padding:20px 22px;box-shadow:0 24px 70px rgba(0,0,0,.7)}
+  .ar-modal h3{margin:0 0 6px;font:700 13px var(--mono);color:var(--txt)}
+  .ar-modal p{margin:0 0 14px;font:11px var(--mono);color:var(--mut);line-height:1.5}
+  .ar-modal input{width:100%;padding:10px 12px;background:var(--panel2);border:1px solid var(--edge2);
+    color:var(--txt);font:14px var(--mono);border-radius:9px;margin-bottom:12px;box-sizing:border-box}
+  .ar-modal input:focus{outline:none;border-color:var(--acc)}
+  .ar-modal .ar-mrow{display:flex;gap:10px;justify-content:flex-end}
+  .ar-modal button{border:none;border-radius:8px;padding:8px 16px;font:600 12px var(--mono);cursor:pointer}
+  .ar-modal button.ar-cancel{background:var(--edge2);color:var(--mut)}
+  .ar-modal button.ar-confirm{background:var(--acc);color:#04141d}
+  .ar-modal .ar-err{color:var(--red);font:11px var(--mono);margin:-4px 0 10px;min-height:16px}
+  /* hide main layout when stats view is active; nav is separate */
+  body.sv-stats header, body.sv-stats > .wrap,
+  body.sv-markets header, body.sv-markets > .wrap,
+  body.sv-wazuh header, body.sv-wazuh > .wrap{display:none}
+  body.sv-live #statview{display:none}
+  /* ---------------- stats / markets / wazuh views ---------------- */
+  #statview{display:none;position:relative;height:calc(100vh - 40px);overflow-y:auto;background:var(--bg)}
+  body.sv-stats #statview, body.sv-markets #statview, body.sv-wazuh #statview{display:block}
+  body.sv-markets .sv-toolbar, body.sv-wazuh .sv-toolbar{display:none}
+  #statview ::selection{background:rgba(57,208,255,.3)}
+  .sv-toolbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    padding:12px 18px;background:rgba(11,15,20,.92);backdrop-filter:blur(4px);border-bottom:1px solid var(--edge)}
+  .sv-toolbar h1{margin:0;font-size:15px;font-weight:800;letter-spacing:.3px}
+  .sv-toolbar h1 span{color:var(--acc)}
+  .sv-mode{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--edge);border-radius:8px;padding:3px}
+  .sv-mode button{border:none;background:transparent;color:var(--mut);font-size:12px;font-weight:600;
+    padding:5px 16px;border-radius:6px;cursor:pointer}
+  .sv-mode button.on{background:var(--acc);color:#04141d}
+  .sv-win{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--edge);border-radius:8px;padding:3px}
+  .sv-win button{border:none;background:transparent;color:var(--mut);font-size:11px;font-family:var(--mono);
+    font-weight:700;padding:5px 14px;border-radius:6px;cursor:pointer}
+  .sv-win button.on{background:var(--edge2);color:var(--acc);box-shadow:inset 0 0 0 1px rgba(57,208,255,.4)}
+  .sv-refresh{margin-left:auto;background:var(--edge2);border:1px solid var(--edge2);color:var(--txt);
+    border-radius:7px;padding:6px 12px;cursor:pointer;font-size:12px}
+  .sv-refresh:hover{border-color:var(--acc);color:var(--acc)}
+  .sv-disc{position:relative;cursor:help;width:26px;height:26px;line-height:24px;text-align:center;border:1.5px solid #ff8c42;background:rgba(255,140,66,.12);color:#ffb27d;font-size:15px;border-radius:50%;transition:.15s}
+  .sv-disc:hover{border-color:var(--acc);box-shadow:0 0 8px rgba(255,170,90,.5)}
+  .sv-disc.has{animation:discpulse 1.4s ease-in-out infinite}
+  @keyframes discpulse{0%,100%{box-shadow:0 0 0 0 rgba(255,170,90,.45)}50%{box-shadow:0 0 0 7px rgba(255,170,90,0)}}
+  .sv-clear{background:transparent;border:1px solid var(--red);color:var(--red);border-radius:7px;padding:2px 9px;font-size:12px;cursor:pointer;white-space:nowrap}
+  .sv-clear:hover{background:var(--red);color:#fff}
+  .sv-gen{font:11px var(--mono);color:var(--mut)}
+  .sv-inner{width:100%;max-width:none;margin:0 auto;padding:18px 22px 40px;box-sizing:border-box}
+  .sv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:18px}
+  @media (max-width:620px){ .sv-inner{padding:14px 12px 30px} }
+  .sv-grid .sv-cell{min-width:0}
+  .sv-kpi{border:1px solid var(--edge);border-radius:10px;background:var(--panel);padding:12px 14px}
+  .sv-kpi small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);margin-bottom:5px}
+  .sv-kpi b{font-size:19px;font-weight:800;font-family:var(--mono);color:var(--txt)}
+  .sv-kpi.em b{color:var(--acc)} .sv-kpi.rd b{color:var(--red)} .sv-kpi.gr b{color:var(--grn)}
+  .sv-kpi .b2{display:block;font-size:11px;color:var(--mut);margin-top:2px;font-family:var(--mono)}
+  .sv-sec{margin:20px 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:1.1px;color:var(--mut);font-weight:700}
+  .sv-block{border:1px solid var(--edge);border-radius:10px;background:var(--panel);padding:10px 14px;margin-bottom:12px}
+  .sv-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;
+    padding:6px 12px;border-bottom:1px solid #141b23}
+  .sv-row:last-child{border-bottom:none}
+  .sv-name{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;width:100%}
+  .sv-name .sv-byt{color:var(--mut);font:10px var(--mono)}
+  .sv-track{display:none}
+  .sv-fill{display:none}
+  .sv-fill.rd,.sv-fill.gr,.sv-fill.amb{display:none}
+  .sv-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+  .sv-dot.rd{background:var(--red)} .sv-dot.gr{background:var(--grn)} .sv-dot.amb{background:var(--amb)}
+  .sv-count{font:12.5px var(--mono);color:var(--txt);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;min-width:0}
+  .sv-count small{color:var(--mut);font-size:9.5px}
+  .sv-pill{display:inline-block;padding:1px 8px;border-radius:10px;background:rgba(57,208,255,.12);
+    border:1px solid rgba(57,208,255,.4);color:var(--acc);font:11px var(--mono);font-weight:700;white-space:nowrap}
+  .sv-sub{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);margin:10px 0 4px}
+  .sv-empty{padding:48px 20px;text-align:center;color:var(--mut);font:13px var(--mono)}
+  .sv-empty .big{font-size:30px;display:block;margin-bottom:10px;opacity:.6}
+  .sv-note{font:11px var(--mono);color:var(--mut);text-align:center;margin-top:6px}
+  .sv-src-note{font:10px var(--mono);color:var(--mut);margin-top:8px;letter-spacing:.3px}
+  .sv-card{display:flex;gap:18px;align-items:flex-start;border:1px solid rgba(57,208,255,.22);border-radius:12px;background:rgba(10,16,24,.45);padding:14px;margin:0;flex-wrap:wrap;box-shadow:0 0 0 1px rgba(255,255,255,.02) inset}
+  .sv-card.sv-list{display:block}
+  .sv-card.sv-list .sv-row,.sv-card.sv-split .sv-list .sv-row{grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:8px;min-width:0}
+  .sv-card.sv-list .sv-name,.sv-card.sv-split .sv-list .sv-name,.sv-block .sv-name{display:inline-flex;align-items:center;gap:7px;min-width:0}
+  /* Card-list names ("host · decoder · journald") must stay inside their card on narrow/mobile:
+     let the chips wrap onto a second line instead of being hard-clipped at the card's right edge. */
+  @media (max-width:620px){
+    .sv-card .sv-name{flex-wrap:wrap;white-space:normal;line-height:1.5;max-width:100%}
+  }
+  /* Wazuh tab widget canvas — ported from the beanpool PWA's Home arrange grid
+     (apps/pwa/src/lib/arrange-drag.ts + @beanpool/core home-place.ts):
+     a pure CSS grid (no absolute positioning), cards packed into the shortest
+     column by their measured height (masonry), and in arrange mode a carried
+     card is dragged to RE-ORDER the list live — every card auto-budges into
+     its new place and the drop SNAPS to the nearest real slot.
+     In arrange mode a bottom-right handle (+ .wz-resize) resizes a card: width snaps to a
+     1x/2x/3x column span, height is free (never below content). Left-aligned (justifyContent:start)
+     so column 1 sits flush with the full-width KPI strip on wide screens. */
+  .wz-canvas{position:relative;padding:10px 18px 20px;min-height:180px;box-sizing:border-box}
+  .wz-tile{box-sizing:border-box;min-width:0;align-self:start;width:100%;position:relative;
+    display:flex;flex-direction:column;padding:6px}
+  /* tiny "Open" link at the very top-left of every card -> flips the tab to the alert table */
+  .wz-open{position:absolute;top:15px;left:15px;z-index:2;display:inline-block;padding:2px 9px;
+    font:700 10px var(--mono);color:var(--amb);background:rgba(10,16,24,.35);text-decoration:none;
+    border-radius:6px;border:1px solid var(--edge2);
+    opacity:.9;transition:opacity .12s,background .12s}
+  .wz-open:hover{background:rgba(57,208,255,.14);color:var(--acc);opacity:1}
+  /* full-width alert table (list view) */
+  .wz-listwrap{padding:2px 4px 18px;width:100%;box-sizing:border-box}
+  .wz-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:0 0 10px}
+  .wz-bar .wz-bar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .wz-table{width:100%;border-collapse:collapse;font:12px var(--mono);background:rgba(10,16,24,.35);
+    border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+  .wz-table th,.wz-table td{padding:7px 10px;text-align:left;border-bottom:1px solid #161e27;vertical-align:top}
+  .wz-table thead th{position:sticky;top:0;background:#0c1219;font-size:10px;text-transform:uppercase;
+    letter-spacing:.6px;color:var(--mut);cursor:pointer;user-select:none;white-space:nowrap}
+  .wz-table thead th:hover{color:var(--acc)}
+  .wz-table tr:last-child td{border-bottom:none}
+  .wz-table tbody tr:hover{background:rgba(57,208,255,.05)}
+  .wz-detail{font:11px var(--mono);color:var(--txt);line-height:1.45;white-space:pre-wrap;word-break:break-word;min-width:180px}
+  /* stretch the card body to fill any user-resized height (flex in-flow child; the
+     absolutely-positioned resize handle is out of flow and unaffected) */
+  .wz-tile>.sv-card{flex:1 1 auto;width:100%;min-width:0;box-sizing:border-box;margin:0}
+  .wz-canvas.arranging .wz-tile{cursor:grab}
+  .wz-canvas.arranging .wz-tile:active{cursor:grabbing}
+  .wz-tile[data-lifted=true]{opacity:.35;outline:1px dashed rgba(255,255,255,.25);outline-offset:2px}
+  /* bottom-right resize handle: width snaps 1x/2x/3x of a standard column, height is free.
+     Only surfaced (and functional) in arrange mode; never shown during normal viewing. */
+  .wz-tile .wz-resize{position:absolute;right:1px;bottom:1px;width:22px;height:22px;z-index:3;
+    cursor:nwse-resize;display:none;align-items:flex-end;justify-content:flex-end;
+    border-top-left-radius:8px;background:linear-gradient(315deg,rgba(57,208,255,.18),transparent 60%)}
+  .wz-tile .wz-resize::after{content:'';width:11px;height:11px;margin:0 4px 4px 0;
+    border-right:2px solid var(--acc);border-bottom:2px solid var(--acc);border-radius:0 0 3px 0;opacity:.85}
+  .wz-canvas.arranging .wz-tile .wz-resize{display:flex}
+  .wz-seam{outline:2px dashed var(--acc);outline-offset:3px;border-radius:14px;transition:outline-color .08s}
+  /* the carried ghost band (mirrors beanpool's home-arrange-ghost) */
+  .wz-ghost{position:fixed;left:0;top:0;z-index:2000;pointer-events:none;min-height:34px;max-width:46vw;
+    padding:7px 13px;display:flex;align-items:center;border-radius:11px;background:rgba(16,22,30,.96);
+    color:var(--acc);box-shadow:0 14px 38px rgba(0,0,0,.6);will-change:transform;
+    font:700 11px var(--mono);letter-spacing:.5px;text-transform:uppercase;
+    outline:1px solid var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* the ghost carries the `hidden` attribute until a drag starts; `display:flex` above would
+     otherwise override `hidden`'s display:none and leave a blob at the top-left over the logo. */
+  .wz-ghost[hidden]{display:none}
+  .wz-ghost b{color:var(--txt);font-weight:800;margin-right:6px;text-transform:none;letter-spacing:0}
+  .wz-row{cursor:help}
+  .wz-mctac{transition:border-color .12s}
+  .wz-mctac:hover{border-color:var(--acc)!important;box-shadow:0 0 0 1px rgba(57,208,255,.25)}
+  .wztip{position:fixed;z-index:10000;max-width:min(480px,92vw);background:rgba(8,15,24,.98);border:1px solid var(--edge2);
+    border-left-width:3px;border-radius:10px;padding:10px 12px;box-shadow:0 12px 40px rgba(0,0,0,.6);
+    font:12px var(--mono);color:var(--txt);pointer-events:none;line-height:1.5;white-space:pre-wrap}
+  .wztip b{color:var(--acc)}
+  .wztip .tk{color:var(--mut)}
+  .wztip .tsep{border-top:1px dashed #2a3a4c;margin:6px 0}
+  .sv-relpop{position:fixed;z-index:9999;display:none;max-width:min(420px,88vw);max-height:70vh;overflow:auto;
+    background:rgba(10,16,24,.97);border:1px solid var(--edge2);border-left-width:4px;border-radius:10px;
+    padding:12px 14px;box-shadow:0 12px 40px rgba(0,0,0,.55);font:12px var(--mono);pointer-events:none}
+  .sv-relpop .sv-rp-title{font:700 13px var(--mono);color:var(--txt);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+  .sv-relpop .sv-rp-sub{font:700 11px var(--mono);color:var(--acc);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 4px}
+  .sv-relpop .sv-rp-row{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .sv-relpop .sv-rp-row b{color:var(--txt);font-weight:600}
+  .sv-relpop .sv-rp-row small{color:var(--mut)}
+  .sv-rel-wrap{margin:14px 0;padding:12px 14px;border:1.5px solid rgba(255,255,255,.10);border-left:4px solid var(--acc);border-radius:9px;background:rgba(255,255,255,.02)}
+  .sv-rel-wrap .sv-rp-title{font:700 13px var(--mono);color:var(--txt);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+  .sv-rel-wrap .sv-rp-sub{font:700 11px var(--mono);color:var(--acc);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 4px}
+  .sv-rel-wrap .sv-rp-row{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .sv-rel-wrap .sv-rp-row b{color:var(--txt);font-weight:600}
+  .sv-rel-wrap .sv-rp-row small{color:var(--mut)}
+  .sv-rel-wrap .sv-rp-load{color:var(--mut);font:12px var(--mono)}
+  .sv-relpop .sv-rp-ip{font-family:var(--mono);color:var(--txt)}
+  .sv-relpop .sv-rp-load{color:var(--mut);padding:6px 0}
+  @media (max-width:720px){
+    .sv-detail-cols{grid-template-columns:1fr}.sv-mbody .sv-row{grid-template-columns:1fr auto}
+    .sv-relpop{max-width:86vw}
+  }
 </style>
 </head>
-<body>
-<header>
-  <h1>🕵️ Wazuh ML Detective</h1>
-  <span class="src" id="source">live threat-intel</span>
-  <span class="pill none" id="statusPill">status: —</span>
-  <span class="pill none" id="arPill">active-response: —</span>
-  <div class="right">
-    <button class="btn" id="cursorBtn">⋮ cursor</button>
-    <button class="btn" id="provisionBtn" class="hide">set master password</button>
-    <button class="btn danger hide" id="armBtn">arm</button>
-    <button class="btn" id="unarmBtn" class="hide">disarm</button>
+<body class="sv-wazuh">
+<!-- top nav bar (Wazuh tab active; AR toggle top-right) -->
+<nav class="svnav">
+  <div class="brand">mitm<span>lab</span></div>
+  <div class="svsp"></div>
+  <div class="svtabs">
+    <button type="button" class="svtab on" data-vtab="wazuh" id="svWazuhTab">Wazuh</button>
   </div>
-</header>
-
-<div class="cards" id="statCards"></div>
-
-<div class="grid">
-  <div class="panel">
-    <h2>Severity volume (recent alerts)</h2>
-    <div class="bars" id="sevBars"></div>
+  <div class="svsp"></div>
+  <!-- Active Response Protection toggle (top of screen, always visible) -->
+  <button type="button" id="arToggle" class="ar-toggle off" title="Arm Wazuh active response to block RED threats live (requires master password)">
+    <span class="ar-led" id="arLed"></span><span class="ar-lbl">Active&nbsp;Response&nbsp;Protection</span><span class="ar-state" id="arState">OFF</span>
+  </button>
+  <div class="svside">Wazuh ML Detective</div>
+</nav>
+<!-- ============ Wazuh view ============ -->
+<section id="statview">
+  <div class="sv-toolbar">
+    <h1>Traffic <span>Stats</span></h1>
+    <div class="sv-mode" id="svMode">
+      <button type="button" data-mode="insights" class="on">Insights</button>
+      <button type="button" data-mode="list">List</button>
+    </div>
+    <div class="sv-win" id="svWin">
+      <button type="button" data-win="1h">1h</button>
+      <button type="button" data-win="24h" class="on">24h</button>
+      <button type="button" data-win="7d">7d</button>
+    </div>
+    <button type="button" class="sv-refresh" id="svRefresh">↻ refresh</button>
+    <div class="sv-disc" id="svDisc" title="" hidden>🛰</div>
+    <button type="button" class="sv-clear" id="svClear">🗑 Clear stats</button>
+    <span class="sv-gen" id="svGen"></span>
   </div>
-  <div class="panel">
-    <h2>Signal health · noise share</h2>
-    <div class="bars" id="signalBars"></div>
+  <div class="sv-inner" id="svBody"></div>
+</section>
+<!-- Wazuh tab: full-detail hover tooltip for card rows (event-delegated) -->
+<div id="wzTip" class="wztip" hidden></div>
+
+<!-- Active Response Protection: master-password modal (create on first run, then unlock) -->
+<div class="ar-modal" id="arModal" hidden>
+  <div class="ar-mcard">
+    <h3 id="arModalTitle">Active Response Protection</h3>
+    <p id="arModalMsg">Enter the master password to arm live blocking of RED threats.</p>
+    <input type="password" id="arPw" placeholder="master password" autocomplete="off">
+    <input type="password" id="arPw2" placeholder="confirm master password" autocomplete="off" style="display:none">
+    <div class="ar-err" id="arErr"></div>
+    <div class="ar-mrow">
+      <button type="button" class="ar-cancel" id="arCancel">Cancel</button>
+      <button type="button" class="ar-confirm" id="arConfirm">Unlock &amp; Arm</button>
+    </div>
   </div>
 </div>
-
-<div class="grid">
-  <div class="panel">
-    <h2>Recent alerts <span class="muted small" id="recentCount"></span></h2>
-    <div id="recentTable"></div>
-  </div>
-  <div class="panel">
-    <h2>Security signals</h2>
-    <div id="secTable"></div>
-  </div>
-</div>
-
-<div class="grid">
-  <div class="panel">
-    <h2>Top talkers</h2>
-    <div id="talkers"></div>
-  </div>
-  <div class="panel">
-    <h2>Agents</h2>
-    <div id="agents"></div>
-  </div>
-</div>
-
-<div class="grid">
-  <div class="panel">
-    <h2>MITRE ATT&amp;CK coverage</h2>
-    <div id="mitre"></div>
-  </div>
-  <div class="panel">
-    <h2>Silences</h2>
-    <div id="silences"></div>
-  </div>
-</div>
-
-<!-- password modal -->
-<div class="modal" id="pwModal">
-  <div class="modal-box">
-    <h3 id="pwTitle">Master password</h3>
-    <p id="pwPrompt"></p>
-    <input type="password" id="pwInput" placeholder="master password">
-    <input type="password" id="pwConfirm" placeholder="confirm (only when setting a new one)" style="display:none">
-    <div class="row">
-      <button class="btn primary" id="pwOk">Continue</button>
-      <button class="btn" id="pwCancel">Cancel</button>
+<!-- Delete-alert: master-password modal (reuses .ar-modal styling; verify-only, no AR side-effect).
+     IMPORTANT: this MUST sit OUTSIDE arModal (as a direct body child / sibling of arModal). If it is
+     nested inside arModal, arModal's hidden state collapses the whole subtree to display:none, so the
+     delete prompt could never appear unless the AR toggle was armed -- the exact "bin does nothing" bug. -->
+<div class="ar-modal" id="delModal" hidden>
+  <div class="ar-mcard">
+    <h3>Delete alert</h3>
+    <p id="delModalMsg">Enter the master password to delete this alert. You'll have <b>60 seconds</b> to delete other alerts before it asks again.</p>
+    <input type="password" id="delPw" placeholder="master password" autocomplete="off">
+    <div class="ar-err" id="delErr"></div>
+    <div class="ar-mrow">
+      <button type="button" class="ar-cancel" id="delCancel">Cancel</button>
+      <button type="button" class="ar-confirm" id="delConfirm">Delete</button>
     </div>
   </div>
 </div>
 
-<!-- alert detail modal -->
-<div class="modal" id="detailModal">
-  <div class="modal-box">
-    <h3>Alert detail</h3>
-    <pre id="detailBody" style="font-size:12px; white-space:pre-wrap; word-break:break-word"></pre>
-    <div class="row"><button class="btn" data-close="detailModal">Close</button></div>
+<!-- Silence-alert: master-password modal. Same styling/gate as the delete modal, but the
+     action creates a REAL level-0 suppress rule on the wazuh host (hot reload, no restart). -->
+<div class="ar-modal" id="silModal" hidden>
+  <div class="ar-mcard" style="max-width:600px;text-align:left">
+    <h3 style="text-align:center">Silence alert</h3>
+    <p id="silModalMsg">Pick <b>how much</b> to silence. The narrowest option mutes one specific kind of event and leaves every other alert from the same rule intact. The rule is written to the Wazuh ruleset and hot-reloaded — the manager is never restarted.</p>
+    <div id="silOpts" style="display:flex;flex-direction:column;gap:6px;margin:10px 0 12px"></div>
+    <div id="silPwWrap">
+      <input type="password" id="silPw" placeholder="master password" autocomplete="off">
+    </div>
+    <div class="ar-err" id="silErr"></div>
+    <div class="ar-mrow">
+      <button type="button" class="ar-cancel" id="silCancel">Cancel</button>
+      <button type="button" class="ar-confirm" id="silConfirm">Silence</button>
+    </div>
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<!-- Full Wazuh event detail: opened by clicking any security alert row. Shows the ORIGINAL
+     alert document pulled from the wazuh host (full_log, syscheck before/after, MITRE, ...). -->
+<div class="ar-modal" id="wzDetModal" hidden>
+  <div class="ar-mcard" style="max-width:920px;width:94vw;text-align:left">
+    <h3 id="wzDetTitle">Alert detail</h3>
+    <div id="wzDetBody" style="max-height:72vh;overflow:auto;padding-right:4px"></div>
+    <div class="ar-mrow" style="margin-top:14px">
+      <button type="button" class="ar-cancel" id="wzDetClose">Close</button>
+    </div>
+  </div>
+</div>
+<style>
+  /* only the security-alert rows carry data-wzdetail; make them look clickable */
+  [data-wzdetail]{cursor:pointer}
+  [data-wzdetail]:hover{background:rgba(90,150,255,.06)}
+</style>
 <script src="app.js"></script>
 </body>
 </html>
