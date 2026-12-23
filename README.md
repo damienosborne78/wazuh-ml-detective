@@ -38,7 +38,7 @@ logs, has no open ports, and only writes resolved alerts back into Wazuh's queue
 12. [Configuration (every setting explained)](#configuration-every-setting-explained)
 13. [Wiring it into Wazuh](#wiring-it-into-wazuh)
 14. [Active response (auto-blocking)](#active-response-auto-blocking)
-15. [Making a dashboard](#making-a-dashboard)
+15. [Setting up the dashboard (full guide)](#setting-up-the-dashboard-full-guide)
 16. [Testing it](#testing-it)
 17. [Project layout](#project-layout)
 18. [FAQ](#faq)
@@ -417,23 +417,105 @@ network route. Wire it up as a normal Wazuh `<active-response>` block.
 
 ---
 
-## Making a dashboard
+## Setting up the dashboard (full guide)
 
-The sidecar ships an **optional** status reporter (`status_reporter.py`) that POSTs a
-compact threat-intel snapshot (severity volume, top talkers, recent alerts, MITRE coverage,
-detection-health / noise share, per-agent connectivity) to any JSON endpoint you point it
-at. It's **disabled by default** — to turn it on, set `STATUS_URL` (the optional
-`AR_STATE_URL` and `DELETED_URL` control the Active-Response toggle and the server-side
-delete ledger).
+This repo bundles a complete, self-contained **live threat-intel web dashboard** (the
+same one you've seen in the mitmlab forensics console). It is a pure HTML/JS page
+(`frontend/`) served by the **Rust backend** (`backend/`) — the same binary that also
+exposes the API. One command to build, one to run, and the dashboard is at
+`http://<host>:8099`. No npm, no Node, no CDN, no build step for the UI — works fully
+offline.
 
-Feed that snapshot to the bundled **Rust dashboard backend** (`backend/`) and you get a
-**live threat-intel web dashboard out of the box** — the Rust binary serves the UI
-itself (no npm, no build step, fully offline). See [`backend/README.md`](backend/README.md)
-for the click-click-click quickstart, endpoints, the fail-closed Active-Response gate,
-and how to wire in your live Wazuh host via the `HostOps` trait.
+The dashboard shows: severity "hot now" volume, top talkers, sidecar source health,
+security signals, top programs, network destinations (with GeoLite country), threat
+alerts (level ≥ 7), a **MITRE ATT&CK coverage** radar, and detection-health noise share.
+It includes the **Active Response Protection** toggle (fail-closed, master-password
+gated), plus per-row **delete** and **silence** controls.
 
-The snapshot contains **only** sanitised, hashed aggregates from the sidecar's own cache —
-no raw PII, no secrets.
+### 1. Prerequisites
+
+- **Rust** (edition 2021). If you don't have it: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh` then open a new terminal. That is the *only* prerequisite.
+- The **sidecar** running (sections above) so there's data to show.
+
+### 2. Build + run the backend (which serves the dashboard)
+
+```bash
+cd backend
+cargo build --release
+BIND=0.0.0.0:8099 ./target/release/wazuh-ml-detective-backend
+```
+
+The backend serves *both* the API and the dashboard. Confirm it's up:
+`curl -s http://localhost:8099/api/health` → `wazuh ml detective backend ok`.
+
+> `BIND` sets the address/port (default `0.0.0.0:8099`). `FRONTEND_DIR` overrides where
+> the dashboard lives (auto-detected as `../frontend`, then `./frontend`).
+
+### 3. Open the dashboard
+
+In a browser, go to:
+
+```
+http://localhost:8099        (or http://<server-ip>:8099 from another machine)
+```
+
+You'll land on the full Wazuh threat-intel view.
+
+### 4. Set the master password (first run, required for delete/silence/AR)
+
+Click the **Active Response Protection** toggle in the top-right. On first run it asks
+you to **create a master password** (min 12 chars, mixed cases + digits + a symbol).
+It's stored hashed on the server and can only be set once. This key gates danger:
+deleting alert rows, silencing rules, and arming the protection toggle.
+
+### 5. Connect the sidecar to the backend (make the data flow)
+
+The dashboard is empty until the sidecar pushes its snapshot here. In the sidecar env
+(`sidecar/sidecar.env`), set:
+
+```
+STATUS_URL=http://127.0.0.1:8099/api/wazuh/status
+```
+
+Optional companion endpoints (toggle + delete ledger round-trip):
+```
+AR_STATE_URL=http://127.0.0.1:8099/api/wazuh/activeresponse
+DELETED_URL=http://127.0.0.1:8099/api/wazuh/deleted
+```
+
+Restart the sidecar. Within one cycle (~5s) the KPI strip and every card populate with
+live data.
+
+> If the backend runs on a different machine than the sidecar, replace `127.0.0.1` with
+> the backend's IP. The snapshot it carries is **sanitised, hashed aggregates only** —
+> no raw PII, no secrets ever leave the sidecar.
+
+### 6. Optional: wire in a live Wazuh host (silence + full alert detail)
+
+Out of the box the dashboard works with **no Wazuh-host wiring**: status, gate, delete,
+and everything on the cards all work. The **silence** and **alert-detail** actions
+report "not configured" until you give the backend a way to reach the real host. That's
+a deliberate security default — see [`backend/README.md`](backend/README.md) →
+**Wiring it to your real Wazuh host** for the `WAZUH_TRANSPORT=ssh` + `WAZUH_SSH_*`
+setup and the `HostOps` trait.
+
+### 7. Quick way to run everything at once (sidecar + dashboard, noob edition)
+
+```bash
+# dashboard backend (keeps running)
+cd backend && cargo build --release && BIND=0.0.0.0:8099 ./target/release/wazuh-ml-detective-backend &
+
+# point the sidecar at it, then run the sidecar
+cd ../sidecar && cp sidecar.env.example sidecar.env
+#   edit sidecar.env:  STATUS_URL=http://127.0.0.1:8099/api/wazuh/status
+export CURSOR_DIR=/tmp/mlsc-cursor SQLITE_DB=/tmp/mlsc-cache.sqlite
+python3 run.py
+
+# open http://localhost:8099, set the master password, done
+```
+
+For the API reference (every endpoint + auth semantics), see
+[`backend/README.md`](backend/README.md).
 
 ---
 
