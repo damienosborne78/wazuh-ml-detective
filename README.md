@@ -1,8 +1,12 @@
-# Wazuh ML Detective Sidecar 🕵️
+# Wazuh ML Detective 🕵️
 
 An **ML-powered anomaly detector** that sits *next to* your Wazuh setup, watches your
 hosts' normal behaviour, and flags the moment something looks out of place — then feeds
 those flags back into Wazuh as proper alerts.
+
+This is the **whole project**: the Python **sidecar** (does the ML grading) and the
+**Rust dashboard backend** (ingests the graded snapshots and serves a live threat-intel
+HTTP API with a fail-closed Active-Response gate and persisted delete + silence ledgers).
 
 Think of it like a security dog that gets to know your house's normal sounds, then barks
 the instant it hears a footstep that doesn't belong. No rules to write, no whitelists to
@@ -420,7 +424,12 @@ compact threat-intel snapshot (severity volume, top talkers, recent alerts, MITR
 detection-health / noise share, per-agent connectivity) to any JSON endpoint you point it
 at. It's **disabled by default** — to turn it on, set `STATUS_URL` (the optional
 `AR_STATE_URL` and `DELETED_URL` control the Active-Response toggle and the server-side
-delete ledger). Feed that snapshot to any dashboard you like.
+delete ledger).
+
+Feed that snapshot to the bundled **Rust dashboard backend** (`backend/`) and you get a
+live threat-intel HTTP API out of the box. See [`backend/README.md`](backend/README.md)
+for endpoints, the fail-closed Active-Response gate, and how to wire in your live Wazuh
+host via the `HostOps` trait.
 
 The snapshot contains **only** sanitised, hashed aggregates from the sidecar's own cache —
 no raw PII, no secrets.
@@ -475,6 +484,13 @@ wazuh-ml-detective/
     ├── ml_sidecar_rules.xml   # rules copy (also at manager/)
     ├── sidecar.env.example    # every config knob documented
     └── requirements.txt       # intentionally empty — stdlib only
+└── backend/                  # the Rust/axum dashboard backend
+    ├── Cargo.toml            # crate manifest (MIT, edition 2021)
+    ├── README.md             # endpoints, auth model, host wiring
+    └── src/
+        ├── main.rs           # entrypoint: picks HostOps transport, serves HTTP
+        ├── lib.rs            # state store, ledgers, crypto, all handlers
+        └── host.rs           # HostOps trait + NoopHost (default) + SshHost (env)
 ```
 
 ---

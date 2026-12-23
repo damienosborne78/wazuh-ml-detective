@@ -18,6 +18,12 @@ logged_alerts.ndjson
 ar_*.json
 signals.json
 
+# Rust backend (backend/)
+/target/
+backend/target/
+backend/data/
+Cargo.lock
+
 # OS
 .DS_Store
 

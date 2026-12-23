@@ -1,0 +1,17 @@
+[package]
+name = "wazuh-ml-detective-backend"
+version = "0.1.0"
+edition = "2021"
+description = "Standalone Rust/axum backend for the Wazuh ML Detective sidecar. Ingests graded anomaly snapshots and serves the live threat-intel API: status, Active-Response gate, server-side delete + silence ledgers, alert detail. Live Wazuh-host ops are wired behind a HostOps trait (no hardcoded host/IP/key)."
+license = "MIT"
+
+[dependencies]
+axum = { version = "0.7", default-features = false, features = ["json", "http1", "tokio"] }
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"
+tower-http = { version = "0.5", default-features = false, features = ["cors", "trace", "fs"] }
+tracing = "0.1"
+tracing-subscriber = "0.3"
