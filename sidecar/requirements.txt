@@ -1,0 +1,3 @@
+# Wazuh ML sidecar — intentionally dependency-light (stdlib + OS only).
+# The bearer/normalize/tiers all use python stdlib; no torch/numpy needed yet.
+# If a transformer tier (LogLLaMA-style) is dropped in, add torch + transformers here.

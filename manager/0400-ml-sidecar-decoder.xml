@@ -1,0 +1,18 @@
+<!--
+  Wazuh ML sidecar decoder.
+  Parses sidecar-injected alert events so analysisd can classify them.
+  The sidecar writes a JSON event with a `data` object carrying our graded fields.
+  We match on the location tag the sidecar uses ("wazuh-ml-sidecar").
+-->
+<decoder name="ml_sidecar">
+  <prematch>wazuh-ml-sidecar</prematch>
+  <plugin_decoder>JSON_Decoder</plugin_decoder>
+  <order>ml_tier,ml_grade,ml_kind,ml_score,ml_key,ml_detail</order>
+</decoder>
+
+<!-- Optional: also surface the triage text as an extra field -->
+<decoder name="ml_sidecar_triage">
+  <parent>ml_sidecar</parent>
+  <regex>(.+)\s*ml_triage=</regex>
+  <order>ml_triage</order>
+</decoder>

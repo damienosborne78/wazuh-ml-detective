@@ -1,0 +1,36 @@
+<!--
+  Wazuh ML sidecar rules (to be installed into the manager ./rules dir).
+
+  These map the sidecar's grade ladder to alert levels so RED/AMBER become
+  actionable Wazuh alerts (and can later drive active response — see README Phase 4).
+  Levels chosen to sit cleanly with the existing email threshold (email_alert_level=10):
+    - RED    -> level 12 (HIGHEST danger — email + candidate for active response)
+    - AMBER  -> level 7  (medium; alert only, no auto-action)
+    - GREEN/low -> level 3 (informational)
+
+  Place this file at: <project>/wazuh_rules/ml_sidecar_rules.xml
+  (the ./wazuh_rules dir is already bind-mounted to /var/ossec/etc/rules.)
+-->
+<group name="local,mlsidecar,">
+
+  <rule id="100010" level="12">
+    <decoded_as>ml_sidecar</decoded_as>
+    <field name="ml_grade" type="string">RED</field>
+    <description>Wazuh ML sidecar: highest-danger anomaly (RED) — email + candidate for active response.</description>
+    <group>ml_threat,</group>
+  </rule>
+
+  <rule id="100011" level="7">
+    <decoded_as>ml_sidecar</decoded_as>
+    <field name="ml_grade" type="string">AMBER</field>
+    <description>Wazuh ML sidecar: suspicious anomaly (AMBER) — review.</description>
+    <group>ml_threat,</group>
+  </rule>
+
+  <rule id="100012" level="3">
+    <decoded_as>ml_sidecar</decoded_as>
+    <description>Wazuh ML sidecar: informational anomaly event.</description>
+    <group>ml_threat,</group>
+  </rule>
+
+</group>

@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local env / secrets — NEVER commit these
+sidecar.env
+*.env
+!*.env.example
+
+# Local runtime state (cursors, cache, logs)
+/data/
+cursor.json
+*.sqlite
+*.sqlite3
+*.ndjson
+logged_alerts.ndjson
+ar_*.json
+signals.json
+
+# OS
+.DS_Store
+
+# Editor
+.vscode/
+.idea/

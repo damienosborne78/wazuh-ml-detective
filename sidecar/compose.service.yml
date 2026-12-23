@@ -1,0 +1,45 @@
+# Adding the Wazuh ML sidecar to wazuh-docker/single-node/docker-compose.yml
+#
+# Insert this block as a new top-level service (siblings of wazuh.manager):
+
+  wazuh.mlsidecar:
+    build:
+      context: ./sidecar
+    container_name: single-node-wazuh.mlsidecar
+    restart: unless-stopped
+    # NO published ports — the sidecar is reachable only on the internal network.
+    environment:
+      - ARCHIVE_DIR=/var/ossec/logs/archives
+      - CURSOR_DIR=/data/cursor
+      - SQLITE_DB=/data/cache/anomaly_cache.sqlite
+      - POLL_SECONDS=1.0
+      - QUEUE_SOCKET=/var/ossec/queue/sockets/queue
+      - ALSO_LOG=1
+    env_file:
+      - ./sidecar/sidecar.env
+    volumes:
+      # READ-ONLY telemetry: the raw Wazuh archive feed.
+      - wazuh_logs:/var/ossec/logs:ro
+      # Write-back socket lives in the manager's queue volume.
+      - wazuh_queue:/var/ossec/queue
+      # Sidecar's own writable state (cursor + cache), a dedicated volume.
+      - mlsidecar_data:/data
+    depends_on:
+      - wazuh.manager
+    networks:
+      - default
+
+# And add to the top-level shared `volumes:` section:
+#   mlsidecar_data:
+
+#
+# NOTE on the queue socket: the manager's analysisd listens on a Unix datagram
+# socket at /var/ossec/queue/sockets/queue (in wazuh_queue). Sharing that volume
+# read-write lets the sidecar submit anomaly events as DATA. To keep this ABLE to
+# write only the socket subpath (not the whole queue), you may instead mount:
+#   - wazuh_queue:/var/ossec/queue
+# and let the manager socket remain the only writable target under it. The
+# submit() call is a pure datagram send to that one socket path.
+#
+# Network egress: the sidecar reaches api.deepinfra.com through the compose bridge
+# as normal host internet. No ports are published inbound.
