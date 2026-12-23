@@ -20,29 +20,41 @@ logs, has no open ports, and only writes resolved alerts back into Wazuh's queue
 > raw logs into a live RED / AMBER / GREEN threat feed — with brain-smart extra bits like
 > MITRE ATT&CK coverage, attack correlation, and an optional AI triage assist.
 
+## What it looks like
+
+The live threat-intel dashboard (served by the Rust backend at `http://<host>:8099`):
+
+![Wazuh ML Detective — live threat-intel dashboard](docs/screenshots/dashboard-insights.png)
+
+The full-width alert list — every graded anomaly in one sortable, filterable table
+(RED / AMBER / GREEN, per-tier drill-down):
+
+![Wazuh ML Detective — alert list view](docs/screenshots/dashboard-list.png)
+
 ---
 
 ## Table of contents
 
-1. [What is it?](#what-is-it)
-2. [Why would I want this?](#why-would-i-want-this)
-3. [How it works (the pipeline)](#how-it-works-the-pipeline)
-4. [The turnaround: detection steps](#the-turnaround-detection-steps)
-5. [Everything it detects](#everything-it-detects)
-6. [The really clever bits](#the-really-clever-bits)
-7. [Privacy & security (read this)](#privacy--security-read-this)
-8. [What it does NOT do](#what-it-does-not-do)
-9. [Requirements](#requirements)
-10. [Quickstart with Docker](#quickstart-with-docker)
-11. [Running it manually (no Docker)](#running-it-manually-no-docker)
-12. [Configuration (every setting explained)](#configuration-every-setting-explained)
-13. [Wiring it into Wazuh](#wiring-it-into-wazuh)
-14. [Active response (auto-blocking)](#active-response-auto-blocking)
-15. [Setting up the dashboard (full guide)](#setting-up-the-dashboard-full-guide)
-16. [Testing it](#testing-it)
-17. [Project layout](#project-layout)
-18. [FAQ](#faq)
-19. [License](#license)
+1. [What it looks like](#what-it-looks-like)
+2. [What is it?](#what-is-it)
+3. [Why would I want this?](#why-would-i-want-this)
+4. [How it works (the pipeline)](#how-it-works-the-pipeline)
+5. [The turnaround: detection steps](#the-turnaround-detection-steps)
+6. [Everything it detects](#everything-it-detects)
+7. [The really clever bits](#the-really-clever-bits)
+8. [Privacy & security (read this)](#privacy--security-read-this)
+9. [What it does NOT do](#what-it-does-not-do)
+10. [Requirements](#requirements)
+11. [Quickstart with Docker](#quickstart-with-docker)
+12. [Running it manually (no Docker)](#running-it-manually-no-docker)
+13. [Configuration (every setting explained)](#configuration-every-setting-explained)
+14. [Wiring it into Wazuh](#wiring-it-into-wazuh)
+15. [Active response (auto-blocking)](#active-response-auto-blocking)
+16. [Setting up the dashboard (full guide)](#setting-up-the-dashboard-full-guide)
+17. [Testing it](#testing-it)
+18. [Project layout](#project-layout)
+19. [FAQ](#faq)
+20. [License](#license)
 
 ---
 
