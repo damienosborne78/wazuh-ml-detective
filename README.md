@@ -427,9 +427,10 @@ at. It's **disabled by default** — to turn it on, set `STATUS_URL` (the option
 delete ledger).
 
 Feed that snapshot to the bundled **Rust dashboard backend** (`backend/`) and you get a
-live threat-intel HTTP API out of the box. See [`backend/README.md`](backend/README.md)
-for endpoints, the fail-closed Active-Response gate, and how to wire in your live Wazuh
-host via the `HostOps` trait.
+**live threat-intel web dashboard out of the box** — the Rust binary serves the UI
+itself (no npm, no build step, fully offline). See [`backend/README.md`](backend/README.md)
+for the click-click-click quickstart, endpoints, the fail-closed Active-Response gate,
+and how to wire in your live Wazuh host via the `HostOps` trait.
 
 The snapshot contains **only** sanitised, hashed aggregates from the sidecar's own cache —
 no raw PII, no secrets.
@@ -484,11 +485,14 @@ wazuh-ml-detective/
     ├── ml_sidecar_rules.xml   # rules copy (also at manager/)
     ├── sidecar.env.example    # every config knob documented
     └── requirements.txt       # intentionally empty — stdlib only
-└── backend/                  # the Rust/axum dashboard backend
+├── frontend/                 # THE DASHBOARD — served by backend/, no build step
+    ├── index.html            # single page, dark threat-intel theme
+    └── app.js                # vanilla-JS; polls API, provision/arm/delete/silence
+└── backend/                  # the Rust/axum dashboard backend (serves API + frontend/)
     ├── Cargo.toml            # crate manifest (MIT, edition 2021)
-    ├── README.md             # endpoints, auth model, host wiring
+    ├── README.md             # quickstart, endpoints, auth model, host wiring
     └── src/
-        ├── main.rs           # entrypoint: picks HostOps transport, serves HTTP
+        ├── main.rs           # entrypoint: picks HostOps transport, serves API + static UI
         ├── lib.rs            # state store, ledgers, crypto, all handlers
         └── host.rs           # HostOps trait + NoopHost (default) + SshHost (env)
 ```

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wazuh ML Detective · live threat-intel</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#131822; --panel2:#0f141d; --line:#1e2733;
+    --text:#d7dee8; --muted:#7d8797; --accent:#38bdf8; --ok:#34d399;
+    --warn:#fbbf24; --red:#f87171; --amber:#f59e0b;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  body{background:var(--bg); color:var(--text); font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:20px}
+  a{color:var(--accent)}
+  header{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:18px}
+  header h1{font-size:20px; font-weight:700; letter-spacing:.2px}
+  header .src{color:var(--muted); font-size:12px}
+  .pill{font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px; border:1px solid var(--line)}
+  .pill.ok{color:var(--ok); border-color:var(--ok); opacity:.85}
+  .pill.none{color:var(--muted)}
+  .pill.armed{color:var(--red); border-color:var(--red)}
+  .right{margin-left:auto; display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+  .btn{cursor:pointer; border:1px solid var(--line); background:var(--panel); color:var(--text);
+       padding:6px 12px; border-radius:8px; font-size:13px; font-weight:600}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:#0c4a6e; border-color:var(--accent); color:#e0f2fe}
+  .btn.danger{background:rgba(248,113,113,.12); border-color:var(--red); color:var(--red)}
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:18px}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px}
+  .card .k{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px}
+  .card .v{font-size:24px; font-weight:700; margin-top:2px}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:14px; margin-bottom:18px}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden}
+  .panel h2{font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.6px;
+            padding:12px 16px; border-bottom:1px solid var(--line); color:var(--muted)}
+  table{width:100%; border-collapse:collapse; font-size:13px}
+  th,td{text-align:left; padding:8px 12px; border-bottom:1px solid #161d28; vertical-align:top}
+  th{color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.5px; background:var(--panel2)}
+  td.idx{color:var(--muted)} tr:last-child td{border-bottom:none}
+  .tag{font-weight:700; font-size:11px; padding:2px 7px; border-radius:5px}
+  .tag.RED{background:rgba(248,113,113,.18); color:var(--red)}
+  .tag.AMBER{background:rgba(245,158,11,.16); color:var(--amber)}
+  .tag.GREEN{background:rgba(52,211,153,.15); color:var(--ok)}
+  .grade{font-weight:700}
+  .grade.RED{color:var(--red)} .grade.AMBER{color:var(--amber)} .grade.GREEN{color:var(--ok)}
+  .empty{color:var(--muted); padding:24px; text-align:center; font-style:italic}
+  .muted{color:var(--muted)} .small{font-size:12px}
+  .bars{display:flex; flex-direction:column; gap:10px; padding:16px}
+  .bar-row{display:grid; grid-template-columns:90px 1fr 40px; gap:10px; align-items:center; font-size:12px}
+  .bar{height:12px; background:#10161f; border-radius:6px; overflow:hidden}
+  .bar>span{display:block; height:100%}
+  .dot{display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px}
+  .dot.on{background:var(--ok); box-shadow:0 0 6px var(--ok)} .dot.off{background:var(--red)}
+  .hide{display:none}
+  .modal{position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:50}
+  .modal.open{display:flex}
+  .modal-box{background:var(--panel); border:1px solid var(--line); border-radius:14px; max-width:520px; width:92%; max-height:84vh; overflow:auto; padding:20px}
+  .modal-box h3{margin-bottom:10px; font-size:16px}
+  .modal-box p, .modal-box .row{margin-bottom:12px; font-size:13px}
+  input[type=password],input[type=text]{width:100%; background:var(--panel2); border:1px solid var(--line);
+    color:var(--text); border-radius:8px; padding:9px 12px; font-size:14px; margin-bottom:12px}
+  .row{display:flex; gap:8px; flex-wrap:wrap}
+  .toast{position:fixed; bottom:18px; right:18px; z-index:99; background:var(--panel); border:1px solid var(--line);
+    border-left:3px solid var(--accent); border-radius:8px; padding:12px 16px; font-size:13px; max-width:360px; display:none}
+  .toast.show{display:block; animation:fade .2s}
+  .toast.err{border-left-color:var(--red)} .toast.ok{border-left-color:var(--ok)} .toast.warn{border-left-color:var(--warn)}
+  @keyframes fade{from{opacity:0; transform:translateY(6px)} to{opacity:1}}
+  .mutedlink{cursor:pointer; color:var(--accent); font-size:12px; margin-left:8px}
+  .scorebar{display:inline-block; width:46px; height:6px; background:#10161f; border-radius:4px; vertical-align:middle; margin-left:6px}
+  .scorebar>span{display:block; height:100%; border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🕵️ Wazuh ML Detective</h1>
+  <span class="src" id="source">live threat-intel</span>
+  <span class="pill none" id="statusPill">status: —</span>
+  <span class="pill none" id="arPill">active-response: —</span>
+  <div class="right">
+    <button class="btn" id="cursorBtn">⋮ cursor</button>
+    <button class="btn" id="provisionBtn" class="hide">set master password</button>
+    <button class="btn danger hide" id="armBtn">arm</button>
+    <button class="btn" id="unarmBtn" class="hide">disarm</button>
+  </div>
+</header>
+
+<div class="cards" id="statCards"></div>
+
+<div class="grid">
+  <div class="panel">
+    <h2>Severity volume (recent alerts)</h2>
+    <div class="bars" id="sevBars"></div>
+  </div>
+  <div class="panel">
+    <h2>Signal health · noise share</h2>
+    <div class="bars" id="signalBars"></div>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="panel">
+    <h2>Recent alerts <span class="muted small" id="recentCount"></span></h2>
+    <div id="recentTable"></div>
+  </div>
+  <div class="panel">
+    <h2>Security signals</h2>
+    <div id="secTable"></div>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="panel">
+    <h2>Top talkers</h2>
+    <div id="talkers"></div>
+  </div>
+  <div class="panel">
+    <h2>Agents</h2>
+    <div id="agents"></div>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="panel">
+    <h2>MITRE ATT&amp;CK coverage</h2>
+    <div id="mitre"></div>
+  </div>
+  <div class="panel">
+    <h2>Silences</h2>
+    <div id="silences"></div>
+  </div>
+</div>
+
+<!-- password modal -->
+<div class="modal" id="pwModal">
+  <div class="modal-box">
+    <h3 id="pwTitle">Master password</h3>
+    <p id="pwPrompt"></p>
+    <input type="password" id="pwInput" placeholder="master password">
+    <input type="password" id="pwConfirm" placeholder="confirm (only when setting a new one)" style="display:none">
+    <div class="row">
+      <button class="btn primary" id="pwOk">Continue</button>
+      <button class="btn" id="pwCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- alert detail modal -->
+<div class="modal" id="detailModal">
+  <div class="modal-box">
+    <h3>Alert detail</h3>
+    <pre id="detailBody" style="font-size:12px; white-space:pre-wrap; word-break:break-word"></pre>
+    <div class="row"><button class="btn" data-close="detailModal">Close</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
